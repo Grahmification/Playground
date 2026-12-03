@@ -1,0 +1,594 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#111418">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<title>Stretch Timer</title>
+<style>
+  :root {
+    --bg: #111418; --card: #1c2128; --card2: #262d37; --line: #2c343f;
+    --text: #e8ecf1; --muted: #8b95a3;
+    --hold: #3ddc97; --rest: #ffb547; --danger: #ff6b6b;
+    --radius: 14px;
+  }
+  * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+  html, body { margin: 0; background: var(--bg); color: var(--text);
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  body { min-height: 100dvh; }
+  button { font: inherit; color: inherit; cursor: pointer; touch-action: manipulation; }
+  input { font: inherit; color: var(--text); }
+  .hidden { display: none !important; }
+  .muted { color: var(--muted); }
+
+  .app { max-width: 520px; margin: 0 auto;
+    padding: calc(env(safe-area-inset-top) + 12px) 16px calc(env(safe-area-inset-bottom) + 24px); }
+  h1 { font-size: 1.3rem; text-align: center; margin: 4px 0 14px; letter-spacing: .02em; }
+
+  .tabs { display: flex; background: var(--card); border-radius: var(--radius); padding: 4px; margin-bottom: 16px; }
+  .tabs button { flex: 1; border: 0; background: none; color: var(--muted); font-weight: 600;
+    padding: 12px; border-radius: 10px; }
+  .tabs button.active { background: var(--card2); color: var(--text); }
+
+  .card { background: var(--card); border-radius: var(--radius); padding: 8px 16px; margin-bottom: 12px; }
+  .row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding: 12px 0; }
+  .row + .row { border-top: 1px solid var(--line); }
+  .row .lbl { font-size: 1.1rem; font-weight: 600; }
+  .row .lbl small { display: block; color: var(--muted); font-size: .8rem; font-weight: 400; }
+
+  .stepper { display: flex; align-items: center; gap: 4px; }
+  .stepper button { width: 52px; height: 52px; border: 0; border-radius: 12px; background: var(--card2);
+    font-size: 1.7rem; line-height: 1; }
+  .stepper button:active { background: #36404c; }
+  .stepper input { width: 64px; height: 52px; text-align: center; font-size: 1.5rem; font-weight: 700;
+    background: transparent; border: 0; font-variant-numeric: tabular-nums; -moz-appearance: textfield; }
+  input::-webkit-outer-spin-button, input::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+  input:focus { outline: 2px solid var(--hold); outline-offset: -2px; border-radius: 8px; }
+
+  .total { text-align: center; color: var(--muted); margin: 6px 0 16px; }
+  .btn { display: block; width: 100%; border: 0; border-radius: var(--radius); padding: 16px;
+    font-weight: 700; font-size: 1.05rem; background: var(--card2); }
+  .btn:active { filter: brightness(1.15); }
+  .btn.primary { background: var(--hold); color: #052417; font-size: 1.3rem; padding: 20px; }
+  .btn + .btn { margin-top: 10px; }
+  .btn-row { display: flex; gap: 10px; margin-top: 10px; }
+  .btn-row .btn { margin: 0; }
+  .linkbtn { display: block; margin: 8px auto 0; background: none; border: 0; color: var(--hold); padding: 12px; }
+
+  /* Routines list */
+  .routine { padding: 14px 16px; }
+  .r-head { display: flex; align-items: center; gap: 12px; }
+  .r-info { flex: 1; min-width: 0; }
+  .r-name { font-weight: 700; font-size: 1.1rem; overflow-wrap: anywhere; }
+  .r-meta { color: var(--muted); font-size: .85rem; margin-top: 2px; }
+  .r-play { width: 56px; height: 56px; border-radius: 50%; border: 0; background: var(--hold); color: #052417;
+    font-size: 1.4rem; flex: none; }
+  .r-actions { display: flex; gap: 8px; margin-top: 12px; }
+  .r-actions button { flex: 1; border: 0; border-radius: 10px; background: var(--card2); padding: 10px 4px; font-size: .9rem; }
+  .r-actions .del { color: var(--danger); }
+  .empty { text-align: center; color: var(--muted); padding: 24px 8px; }
+
+  /* Editor */
+  .field { display: block; padding: 10px 0; font-size: .85rem; color: var(--muted); }
+  .field input, .s-name { display: block; width: 100%; margin-top: 6px; padding: 12px; font-size: 1.1rem;
+    background: var(--card2); border: 0; border-radius: 10px; }
+  .step { padding: 12px; }
+  .step-head { display: flex; align-items: center; gap: 6px; }
+  .step-no { width: 28px; text-align: center; color: var(--muted); font-weight: 700; flex: none; }
+  .step-head .s-name { margin: 0; flex: 1; min-width: 0; }
+  .iconbtn { width: 44px; height: 44px; border: 0; border-radius: 10px; background: var(--card2); font-size: 1.1rem; flex: none; }
+  .iconbtn.del { color: var(--danger); }
+  .iconbtn:disabled { opacity: .3; }
+  .step-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; margin-top: 10px; }
+  .step-grid label { font-size: .75rem; color: var(--muted); text-align: center; }
+  .step-grid input { display: block; width: 100%; margin-top: 4px; padding: 10px 4px; text-align: center;
+    font-size: 1.2rem; font-weight: 700; background: var(--card2); border: 0; border-radius: 10px; }
+
+  /* Run screen */
+  #run { position: fixed; inset: 0; z-index: 10; display: flex; flex-direction: column; background: var(--bg);
+    padding: calc(env(safe-area-inset-top) + 10px) 16px calc(env(safe-area-inset-bottom) + 16px);
+    transition: background-color .4s; --phase: var(--muted); }
+  #run.hold { background: #0d2419; --phase: var(--hold); }
+  #run.rest { background: #2a200d; --phase: var(--rest); }
+  #run.done { --phase: var(--hold); }
+  .progress { height: 4px; background: rgba(255,255,255,.1); border-radius: 2px; overflow: hidden; }
+  .progress div { height: 100%; width: 0; background: var(--phase); transition: width .2s linear; }
+  .run-top { display: flex; align-items: center; gap: 10px; margin-top: 10px; }
+  .run-top .iconbtn { background: rgba(255,255,255,.08); }
+  #r-title { flex: 1; text-align: center; color: var(--muted); font-size: .95rem; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  #r-left { width: 44px; text-align: right; color: var(--muted); font-size: .9rem; font-variant-numeric: tabular-nums; }
+  .run-name { font-size: clamp(1.7rem, 8vw, 2.6rem); font-weight: 800; text-align: center; margin-top: 14px; line-height: 1.15; overflow-wrap: anywhere; }
+  .run-sub { text-align: center; color: var(--muted); margin-top: 6px; min-height: 1.2em; }
+  .phase { text-align: center; font-weight: 800; letter-spacing: .2em; font-size: 1.15rem; margin-top: 14px; color: var(--phase); }
+  .ring-wrap { flex: 1; display: flex; align-items: center; justify-content: center; min-height: 0; padding: 10px 0; }
+  .ring { position: relative; width: min(82vw, 46vh, 420px); aspect-ratio: 1; }
+  .ring svg { width: 100%; height: 100%; transform: rotate(-90deg); }
+  .ring circle { fill: none; stroke-width: 12; }
+  .ring .track { stroke: rgba(255,255,255,.08); }
+  .ring .arc { stroke: var(--phase); stroke-linecap: round; transition: stroke-dashoffset .12s linear; }
+  .ring .num { position: absolute; inset: 0; display: flex; align-items: center; justify-content: center;
+    font-size: min(30vw, 17vh, 160px); font-weight: 800; font-variant-numeric: tabular-nums; }
+  #run.paused .num { opacity: .45; }
+  .next { text-align: center; color: var(--muted); min-height: 1.3em; margin-bottom: 14px; }
+  .controls { display: flex; gap: 10px; }
+  .controls button { flex: 1; height: 76px; border: 0; border-radius: var(--radius); background: rgba(255,255,255,.08);
+    font-size: 1.05rem; font-weight: 700; }
+  .controls button:active { background: rgba(255,255,255,.16); }
+  .controls .main { flex: 1.6; background: var(--text); color: var(--bg); font-size: 1.25rem; }
+  .controls button:disabled { opacity: .3; }
+
+  @media (max-height: 520px) and (orientation: landscape) {
+    .run-name { margin-top: 4px; font-size: 1.5rem; }
+    .phase { margin-top: 4px; }
+    .controls button { height: 56px; }
+    .next { margin-bottom: 8px; }
+  }
+</style>
+</head>
+<body>
+<div class="app">
+  <h1>Stretch Timer</h1>
+  <nav class="tabs" id="tabs">
+    <button data-view="quick" class="active">Quick</button>
+    <button data-view="routines">Routines</button>
+  </nav>
+
+  <!-- Quick timer -->
+  <section id="view-quick">
+    <div class="card">
+      <div class="row"><div class="lbl">Hold<small>seconds per set</small></div><div id="q-hold"></div></div>
+      <div class="row"><div class="lbl">Rest<small>seconds before each set</small></div><div id="q-rest"></div></div>
+      <div class="row"><div class="lbl">Sets</div><div id="q-sets"></div></div>
+    </div>
+    <div class="total" id="q-total"></div>
+    <button class="btn primary" id="q-start">Start</button>
+    <button class="linkbtn" id="q-saveas">Save as routine…</button>
+  </section>
+
+  <!-- Routine list -->
+  <section id="view-routines" class="hidden">
+    <div id="r-list"></div>
+    <button class="btn" id="r-new">+ New routine</button>
+    <div class="btn-row">
+      <button class="btn" id="r-import">Import</button>
+      <button class="btn" id="r-exportall">Export all</button>
+    </div>
+    <input type="file" id="r-file" accept=".json,application/json" class="hidden">
+  </section>
+
+  <!-- Routine editor -->
+  <section id="view-editor" class="hidden">
+    <div class="card"><label class="field">Routine name<input id="ed-name" placeholder="e.g. Morning stretch" maxlength="80"></label></div>
+    <div id="ed-steps"></div>
+    <button class="btn" id="ed-add">+ Add stretch</button>
+    <div class="total" id="ed-total"></div>
+    <button class="btn primary" id="ed-save">Save</button>
+    <button class="btn" id="ed-cancel">Cancel</button>
+  </section>
+</div>
+
+<!-- Running timer -->
+<div id="run" class="hidden">
+  <div class="progress"><div id="r-prog"></div></div>
+  <div class="run-top">
+    <button class="iconbtn" id="r-stop" aria-label="Stop">✕</button>
+    <span id="r-title"></span>
+    <span id="r-left"></span>
+  </div>
+  <div class="run-name" id="r-name"></div>
+  <div class="run-sub" id="r-sub"></div>
+  <div class="phase" id="r-phase"></div>
+  <div class="ring-wrap">
+    <div class="ring">
+      <svg viewBox="0 0 200 200"><circle class="track" cx="100" cy="100" r="90"/><circle class="arc" id="r-arc" cx="100" cy="100" r="90"/></svg>
+      <div class="num" id="r-num"></div>
+    </div>
+  </div>
+  <div class="next" id="r-next"></div>
+  <div class="controls">
+    <button id="r-back">Back</button>
+    <button id="r-pause" class="main">Pause</button>
+    <button id="r-skip">Skip</button>
+  </div>
+</div>
+
+<script>
+(() => {
+'use strict';
+const $ = s => document.querySelector(s);
+const LS_QUICK = 'stretchTimer.quick', LS_ROUTINES = 'stretchTimer.routines';
+const LIMITS = { hold: [1, 3600], rest: [0, 600], sets: [1, 99] };
+const clamp = (v, lo, hi) => Math.min(hi, Math.max(lo, v));
+const num = (v, key, dflt) => { v = Math.round(Number(v)); return Number.isFinite(v) ? clamp(v, ...LIMITS[key]) : dflt; };
+const fmt = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
+const uid = () => Date.now().toString(36) + Math.random().toString(36).slice(2, 8);
+const load = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v ?? d; } catch { return d; } };
+const store = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch {} };
+const totalSecs = steps => steps.reduce((a, s) => a + s.sets * (s.hold + s.rest), 0);
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+
+function cleanStep(s) {
+  s = s && typeof s === 'object' ? s : {};
+  return {
+    name: String(s.name ?? '').trim().slice(0, 80) || 'Stretch',
+    hold: num(s.hold, 'hold', 30), rest: num(s.rest, 'rest', 5), sets: num(s.sets, 'sets', 1),
+  };
+}
+function cleanRoutine(r) {
+  if (!r || typeof r !== 'object' || !Array.isArray(r.steps) || !r.steps.length) return null;
+  return { id: typeof r.id === 'string' ? r.id : uid(),
+    name: String(r.name ?? '').trim().slice(0, 80) || 'Untitled routine',
+    steps: r.steps.map(cleanStep) };
+}
+
+/* ---------- State ---------- */
+const quick = cleanStep(Object.assign({ name: 'Stretch', hold: 30, rest: 5, sets: 5 }, load(LS_QUICK, {})));
+let routines = load(LS_ROUTINES, null);
+if (!Array.isArray(routines)) {
+  routines = [{ id: uid(), name: 'Example: Lower body', steps: [
+    { name: 'Hamstring (left)', hold: 30, rest: 5, sets: 2 },
+    { name: 'Hamstring (right)', hold: 30, rest: 5, sets: 2 },
+    { name: 'Hip flexor (left)', hold: 30, rest: 5, sets: 2 },
+    { name: 'Hip flexor (right)', hold: 30, rest: 5, sets: 2 },
+    { name: 'Calf', hold: 45, rest: 10, sets: 1 },
+  ] }];
+  store(LS_ROUTINES, routines);
+} else {
+  routines = routines.map(cleanRoutine).filter(Boolean);
+}
+const saveRoutines = () => store(LS_ROUTINES, routines);
+
+/* ---------- Views ---------- */
+function showView(name) {
+  for (const v of ['quick', 'routines', 'editor']) $('#view-' + v).classList.toggle('hidden', v !== name);
+  $('#tabs').classList.toggle('hidden', name === 'editor');
+  for (const b of $('#tabs').children) b.classList.toggle('active', b.dataset.view === name);
+  if (name === 'routines') renderRoutines();
+  window.scrollTo(0, 0);
+}
+$('#tabs').addEventListener('click', e => { const v = e.target.dataset.view; if (v) showView(v); });
+
+/* ---------- Quick timer ---------- */
+function stepper(host, key, step, onChange) {
+  const [lo, hi] = LIMITS[key];
+  const dec = el('button', { type: 'button', textContent: '−', ariaLabel: 'Decrease' });
+  const inp = el('input', { type: 'number', inputMode: 'numeric', min: lo, max: hi });
+  const inc = el('button', { type: 'button', textContent: '+', ariaLabel: 'Increase' });
+  host.className = 'stepper';
+  host.append(dec, inp, inc);
+  const set = v => { v = clamp(Math.round(Number(v) || 0), lo, hi); inp.value = v; onChange(v); };
+  dec.onclick = () => set(Number(inp.value) - step);
+  inc.onclick = () => set(Number(inp.value) + step);
+  inp.onchange = () => set(inp.value);
+  inp.onfocus = () => inp.select();
+  return set;
+}
+function quickChanged() { store(LS_QUICK, quick); $('#q-total').textContent = 'Total ' + fmt(totalSecs([quick])); }
+stepper($('#q-hold'), 'hold', 5, v => { quick.hold = v; quickChanged(); })(quick.hold);
+stepper($('#q-rest'), 'rest', 1, v => { quick.rest = v; quickChanged(); })(quick.rest);
+stepper($('#q-sets'), 'sets', 1, v => { quick.sets = v; quickChanged(); })(quick.sets);
+$('#q-start').onclick = () => startRun([{ ...quick }], 'Quick timer');
+$('#q-saveas').onclick = () => openEditor({ id: null, name: '', steps: [{ ...quick, name: '' }] });
+
+/* ---------- Routine list ---------- */
+function renderRoutines() {
+  const list = $('#r-list');
+  list.replaceChildren();
+  if (!routines.length) list.append(el('div', { className: 'empty', textContent: 'No routines yet. Create one or import a .json file.' }));
+  routines.forEach(r => {
+    const n = r.steps.length;
+    const play = el('button', { className: 'r-play', textContent: '▶', ariaLabel: 'Start ' + r.name });
+    play.onclick = () => startRun(r.steps, r.name);
+    const edit = el('button', { textContent: 'Edit' });
+    edit.onclick = () => openEditor(r);
+    const exp = el('button', { textContent: 'Export' });
+    exp.onclick = () => download(slug(r.name) + '.json', exportData([r]));
+    const del = el('button', { className: 'del', textContent: 'Delete' });
+    del.onclick = () => {
+      if (!confirm(`Delete "${r.name}"?`)) return;
+      routines = routines.filter(x => x !== r); saveRoutines(); renderRoutines();
+    };
+    list.append(el('div', { className: 'card routine' },
+      el('div', { className: 'r-head' },
+        el('div', { className: 'r-info' },
+          el('div', { className: 'r-name', textContent: r.name }),
+          el('div', { className: 'r-meta', textContent: `${n} stretch${n === 1 ? '' : 'es'} · ${fmt(totalSecs(r.steps))}` })),
+        play),
+      el('div', { className: 'r-actions' }, edit, exp, del)));
+  });
+}
+$('#r-new').onclick = () => openEditor(null);
+
+/* ---------- Import / export ---------- */
+const slug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'routine';
+const exportData = list => ({ format: 'stretch-timer', version: 1,
+  routines: list.map(r => ({ name: r.name, steps: r.steps.map(({ name, hold, rest, sets }) => ({ name, hold, rest, sets })) })) });
+function download(filename, data) {
+  const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' }));
+  const a = el('a', { href: url, download: filename });
+  document.body.append(a); a.click(); a.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 2000);
+}
+$('#r-exportall').onclick = () => {
+  if (!routines.length) return alert('No routines to export.');
+  download('stretch-routines.json', exportData(routines));
+};
+$('#r-import').onclick = () => $('#r-file').click();
+$('#r-file').onchange = async e => {
+  const files = [...e.target.files]; e.target.value = '';
+  let added = 0, bad = 0;
+  for (const f of files) {
+    try {
+      const data = JSON.parse(await f.text());
+      // Accept {routines:[...]}, a bare array, or a single {name, steps} object.
+      const items = Array.isArray(data) ? data : Array.isArray(data?.routines) ? data.routines : [data];
+      for (const item of items) {
+        const r = cleanRoutine(item);
+        if (r) { r.id = uid(); routines.push(r); added++; } else bad++;
+      }
+    } catch { bad++; }
+  }
+  saveRoutines(); renderRoutines();
+  alert(`Imported ${added} routine${added === 1 ? '' : 's'}.` + (bad ? ` ${bad} item(s) could not be read.` : ''));
+};
+
+/* ---------- Editor ---------- */
+let editing = null;
+function openEditor(r) {
+  editing = r ? { id: r.id, name: r.name, steps: r.steps.map(s => ({ ...s })) }
+              : { id: null, name: '', steps: [{ name: '', hold: 30, rest: 5, sets: 2 }] };
+  $('#ed-name').value = editing.name;
+  renderEditor();
+  showView('editor');
+}
+$('#ed-name').oninput = e => { editing.name = e.target.value; };
+function edTotal() {
+  $('#ed-total').textContent = 'Total ' + fmt(totalSecs(editing.steps.map(cleanStep)));
+}
+function renderEditor() {
+  const box = $('#ed-steps');
+  box.replaceChildren();
+  const steps = editing.steps;
+  steps.forEach((s, i) => {
+    const name = el('input', { className: 's-name', value: s.name, placeholder: 'Stretch name', maxLength: 80 });
+    name.oninput = () => { s.name = name.value; };
+    const btn = (txt, label, fn, disabled, cls = '') => {
+      const b = el('button', { className: 'iconbtn ' + cls, textContent: txt, ariaLabel: label, disabled });
+      b.onclick = fn; return b;
+    };
+    const move = d => { [steps[i], steps[i + d]] = [steps[i + d], steps[i]]; renderEditor(); };
+    const field = (key, label) => {
+      const inp = el('input', { type: 'number', inputMode: 'numeric', value: s[key], min: LIMITS[key][0], max: LIMITS[key][1] });
+      inp.oninput = () => { s[key] = inp.value; edTotal(); };
+      inp.onchange = () => { s[key] = num(inp.value, key, cleanStep({})[key]); inp.value = s[key]; edTotal(); };
+      inp.onfocus = () => inp.select();
+      return el('label', {}, label, inp);
+    };
+    box.append(el('div', { className: 'card step' },
+      el('div', { className: 'step-head' },
+        el('span', { className: 'step-no', textContent: i + 1 }), name,
+        btn('↑', 'Move up', () => move(-1), i === 0),
+        btn('↓', 'Move down', () => move(1), i === steps.length - 1),
+        btn('✕', 'Remove', () => { steps.splice(i, 1); renderEditor(); }, steps.length === 1, 'del')),
+      el('div', { className: 'step-grid' }, field('hold', 'Hold (s)'), field('rest', 'Rest (s)'), field('sets', 'Sets'))));
+  });
+  edTotal();
+}
+$('#ed-add').onclick = () => {
+  const last = editing.steps[editing.steps.length - 1];
+  editing.steps.push({ name: '', hold: last ? num(last.hold, 'hold', 30) : 30, rest: last ? num(last.rest, 'rest', 5) : 5, sets: last ? num(last.sets, 'sets', 2) : 2 });
+  renderEditor();
+  const names = document.querySelectorAll('#ed-steps .s-name');
+  names[names.length - 1].focus();
+};
+$('#ed-save').onclick = () => {
+  const r = { id: editing.id || uid(), name: editing.name.trim().slice(0, 80) || 'My routine', steps: editing.steps.map(cleanStep) };
+  const idx = routines.findIndex(x => x.id === r.id);
+  if (idx >= 0) routines[idx] = r; else routines.push(r);
+  saveRoutines(); editing = null; showView('routines');
+};
+$('#ed-cancel').onclick = () => { editing = null; showView('routines'); };
+
+/* ---------- Sound ---------- */
+let actx = null;
+function audio() {
+  if (!actx) { const AC = window.AudioContext || window.webkitAudioContext; if (AC) actx = new AC(); }
+  if (actx && actx.state !== 'running') actx.resume().catch(() => {});
+  return actx;
+}
+function tone(freq, at, dur, type, vol) {
+  const o = actx.createOscillator(), g = actx.createGain();
+  o.type = type; o.frequency.value = freq;
+  g.gain.setValueAtTime(0.0001, at);
+  g.gain.exponentialRampToValueAtTime(vol, at + 0.015);
+  g.gain.exponentialRampToValueAtTime(0.0001, at + dur);
+  o.connect(g).connect(actx.destination);
+  o.start(at); o.stop(at + dur + 0.05);
+}
+// Start of hold: quick, bright, rising pair.
+function playStart(delay = 0) {
+  if (!audio()) return;
+  const t = actx.currentTime + 0.02 + delay;
+  tone(660, t, 0.14, 'square', 0.18);
+  tone(990, t + 0.14, 0.32, 'square', 0.18);
+  setTimeout(() => navigator.vibrate?.(120), delay * 1000);
+}
+// End of hold: softer, falling three-note chime.
+function playEnd() {
+  if (!audio()) return;
+  const t = actx.currentTime + 0.02;
+  tone(880, t, 0.35, 'sine', 0.5);
+  tone(659, t + 0.2, 0.35, 'sine', 0.5);
+  tone(440, t + 0.4, 0.6, 'sine', 0.5);
+  navigator.vibrate?.([250, 100, 250]);
+}
+
+/* ---------- Wake lock ---------- */
+let wake = null;
+async function requestWake() { try { if ('wakeLock' in navigator && !wake) { wake = await navigator.wakeLock.request('screen'); wake.addEventListener('release', () => { wake = null; }); } } catch {} }
+function releaseWake() { if (wake) { wake.release().catch(() => {}); wake = null; } }
+document.addEventListener('visibilitychange', () => {
+  if (document.visibilityState === 'visible' && run.active && !run.done) { requestWake(); tick(); }
+});
+
+/* ---------- Timer engine ---------- */
+const ARC = 2 * Math.PI * 90;
+$('#r-arc').style.strokeDasharray = ARC;
+const run = { active: false, done: false, paused: false, plan: [], i: 0, end: 0, left: 0, timer: 0, steps: null, title: '', nSteps: 0, total: 0 };
+
+// Each set = optional rest (lead-in / between sets) followed by a hold.
+function buildPlan(steps) {
+  const plan = [];
+  steps.forEach((step, si) => {
+    for (let set = 1; set <= step.sets; set++) {
+      if (step.rest > 0) plan.push({ type: 'rest', dur: step.rest, step, si, set });
+      plan.push({ type: 'hold', dur: step.hold, step, si, set });
+    }
+  });
+  return plan;
+}
+
+function startRun(steps, title) {
+  audio(); // must be created inside a user tap for mobile browsers
+  steps = steps.map(cleanStep);
+  Object.assign(run, { active: true, done: false, paused: false, steps, title, nSteps: steps.length, plan: buildPlan(steps) });
+  run.total = run.plan.reduce((a, s) => a + s.dur, 0);
+  $('#run').classList.remove('hidden');
+  $('#r-title').textContent = title;
+  requestWake();
+  enter(0, performance.now(), true);
+  clearInterval(run.timer);
+  run.timer = setInterval(tick, 100);
+}
+
+function enter(i, base, sound, startDelay = 0) {
+  run.i = i;
+  const seg = run.plan[i];
+  run.end = base + seg.dur * 1000;
+  if (run.paused) run.left = seg.dur * 1000;
+  if (sound && seg.type === 'hold') playStart(startDelay);
+  render();
+}
+
+function tick() {
+  if (!run.active || run.done || run.paused) return;
+  const now = performance.now();
+  let ended = null;
+  // Loop so we stay in sync even if the browser throttled us in the background.
+  while (now >= run.end) {
+    ended = run.plan[run.i];
+    if (run.i + 1 >= run.plan.length) { if (ended.type === 'hold') playEnd(); finish(); return; }
+    run.i++;
+    run.end += run.plan[run.i].dur * 1000;
+  }
+  if (ended) {
+    const cur = run.plan[run.i];
+    if (ended.type === 'hold') playEnd();
+    if (cur.type === 'hold') playStart(ended.type === 'hold' ? 0.8 : 0);
+  }
+  render();
+}
+
+function finish() {
+  run.done = true;
+  clearInterval(run.timer);
+  releaseWake();
+  render();
+}
+
+function closeRun() {
+  run.active = false;
+  clearInterval(run.timer);
+  releaseWake();
+  $('#run').classList.add('hidden');
+}
+
+function remainingMs() { return run.paused ? run.left : Math.max(0, run.end - performance.now()); }
+
+function render() {
+  const R = $('#run');
+  R.classList.toggle('paused', run.paused);
+  if (run.done) {
+    R.className = 'done';
+    $('#r-name').textContent = 'Done!';
+    $('#r-sub').textContent = `${run.title} · ${fmt(run.total)}`;
+    $('#r-phase').textContent = 'COMPLETE';
+    $('#r-num').textContent = '✓';
+    $('#r-arc').style.strokeDashoffset = 0;
+    $('#r-prog').style.width = '100%';
+    $('#r-left').textContent = '';
+    $('#r-next').textContent = '';
+    $('#r-back').textContent = 'Again'; $('#r-back').disabled = false;
+    $('#r-pause').textContent = 'Close';
+    $('#r-skip').disabled = true;
+    return;
+  }
+  const seg = run.plan[run.i];
+  const rem = remainingMs();
+  R.className = seg.type + (run.paused ? ' paused' : '');
+  $('#r-name').textContent = seg.step.name;
+  const parts = [];
+  if (run.nSteps > 1) parts.push(`Stretch ${seg.si + 1}/${run.nSteps}`);
+  parts.push(`Set ${seg.set}/${seg.step.sets}`);
+  $('#r-sub').textContent = parts.join(' · ');
+  $('#r-phase').textContent = run.paused ? 'PAUSED' : seg.type === 'hold' ? 'HOLD' : run.i === 0 ? 'GET READY' : 'REST';
+  $('#r-num').textContent = Math.ceil(rem / 1000 - 1e-6);
+  $('#r-arc').style.strokeDashoffset = ARC * (1 - rem / (seg.dur * 1000));
+
+  let before = 0;
+  for (let k = 0; k < run.i; k++) before += run.plan[k].dur;
+  const elapsed = before + seg.dur - rem / 1000;
+  $('#r-prog').style.width = (100 * elapsed / run.total) + '%';
+  $('#r-left').textContent = fmt(run.total - elapsed);
+
+  let next = '';
+  if (seg.type === 'hold') {
+    const nh = run.plan.slice(run.i + 1).find(s => s.type === 'hold');
+    next = !nh ? 'Last one!' : nh.si === seg.si ? `Next: set ${nh.set}` : `Next: ${nh.step.name}`;
+  }
+  $('#r-next').textContent = next;
+  $('#r-back').textContent = 'Back'; $('#r-back').disabled = false;
+  $('#r-pause').textContent = run.paused ? 'Resume' : 'Pause';
+  $('#r-skip').disabled = false;
+}
+
+function togglePause() {
+  if (run.done) return closeRun();
+  audio();
+  if (run.paused) { run.paused = false; run.end = performance.now() + run.left; requestWake(); }
+  else { run.left = Math.max(0, run.end - performance.now()); run.paused = true; }
+  render();
+}
+function skip() {
+  if (run.done) return;
+  if (run.i + 1 >= run.plan.length) return finish();
+  enter(run.i + 1, performance.now(), !run.paused);
+}
+function back() {
+  if (run.done) { const { steps, title } = run; return startRun(steps, title); }
+  const seg = run.plan[run.i];
+  const elapsed = seg.dur * 1000 - remainingMs();
+  // Restart current segment, or go to previous one if we're right at the start.
+  const target = elapsed > 2000 || run.i === 0 ? run.i : run.i - 1;
+  enter(target, performance.now(), !run.paused);
+}
+
+$('#r-pause').onclick = togglePause;
+$('#r-skip').onclick = skip;
+$('#r-back').onclick = back;
+$('#r-stop').onclick = closeRun;
+document.addEventListener('keydown', e => {
+  if (!run.active || e.target.tagName === 'INPUT') return;
+  if (e.code === 'Space') { e.preventDefault(); togglePause(); }
+  else if (e.key === 'ArrowRight') skip();
+  else if (e.key === 'ArrowLeft') back();
+  else if (e.key === 'Escape') closeRun();
+});
+
+quickChanged();
+})();
+</script>
+</body>
+</html>
